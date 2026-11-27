@@ -4326,6 +4326,20 @@ window.__aniv = (function(){
     ['#ff3b30', '#c0241b'],   // vermell de nit
     ['#e6eeff', '#6f9dff']    // plata i blau
   ];
+  // + les combinacions del mode Zz del Mondaine: primer color = busques, xifres i marques; segon = textos i plaques
+  (function(){
+    const T = { orange:[255,69,0], red:[255,40,40], yellow:[242,197,61], green:[61,220,132], blue:[74,166,255], amber:[255,176,0], warmwhite:[242,232,213],
+      cyan:[64,224,224], pink:[255,95,176], lilac:[169,139,255], turquoise:[0,200,170], copper:[217,119,66], lume:[228,238,188], lumeDim:[146,152,116] };
+    const hx = c => '#' + T[c].map(v => v.toString(16).padStart(2, '0')).join('');
+    const parells = [['orange','orange'],['red','red'],['yellow','yellow'],['green','green'],['blue','blue'],['lume','lumeDim'],
+      ['orange','yellow'],['orange','green'],['yellow','orange'],['yellow','red'],['yellow','green'],['yellow','blue'],['green','yellow'],['green','blue'],['blue','yellow'],['amber','warmwhite'],
+      ['green','cyan'],['turquoise','yellow'],['copper','warmwhite'],['orange','blue'],['cyan','blue'],['warmwhite','blue'],['pink','lilac'],['lilac','pink'],['warmwhite','green'],
+      ['blue','cyan'],['cyan','pink'],['lilac','cyan'],['warmwhite','yellow'],['blue','warmwhite'],
+      ['yellow','warmwhite'],['yellow','cyan'],['yellow','pink'],['yellow','lilac'],['yellow','turquoise'],['yellow','lume']];
+    const vistos = new Set(TEMES_NIT.map(p => p.join('|')));
+    parells.forEach(([a, b]) => { const p = [hx(a), hx(b)], k = p.join('|'); if (!vistos.has(k)){ vistos.add(k); TEMES_NIT.push(p); } });
+  })();
+  const nomTema = i => (L.temesNit && L.temesNit[i]) ? `${i + 1} / ${TEMES_NIT.length} · ${L.temesNit[i]}` : `${i + 1} / ${TEMES_NIT.length}`;
   let temaNit = 0, intensitat = 1;
   try { temaNit = Math.min(TEMES_NIT.length - 1, Math.max(0, parseInt(localStorage.getItem('republica-tema-nit') || '0', 10) || 0)); } catch(e){}
   try { const v = parseFloat(localStorage.getItem('republica-intensitat')); if (v >= .15 && v <= 1) intensitat = v; } catch(e){}
@@ -4361,27 +4375,37 @@ window.__aniv = (function(){
       temaNit = (temaNit + 1) % TEMES_NIT.length;
       try { localStorage.setItem('republica-tema-nit', String(temaNit)); } catch(err){}
       aplicaTemaNit();
-      avisa(L.temesNit[temaNit], 1600);
+      avisa(nomTema(temaNit), 1600);
     } else tocAnt = ara;
   }, true);
   // lliscar amunt i avall damunt del rellotge: més o menys intensitat (de tot el conjunt per igual)
   let llisca = null;
-  const iniciLlisca = (x, y) => { if (!esNit() || girant || zoom.z > 1) return; llisca = { x, y, v0: intensitat, actiu: false }; };
+  // dit amunt o avall: intensitat · dit a l'esquerra o a la dreta: color següent o anterior (cada ~55 px, un més)
+  const iniciLlisca = (x, y) => { if (!esNit() || girant || zoom.z > 1) return; llisca = { x, y, v0: intensitat, t0: temaNit, actiu: null }; };
   const mouLlisca = (x, y) => {
     if (!llisca) return false;
     const dx = x - llisca.x, dy = y - llisca.y;
     if (!llisca.actiu){
-      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.3) llisca.actiu = true;
-      else return false;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return false;
+      llisca.actiu = Math.abs(dx) > Math.abs(dy) ? 'color' : 'intensitat';
     }
-    intensitat = Math.round(Math.max(.15, Math.min(1, llisca.v0 - dy / 260)) * 100) / 100;
-    aplicaTemaNit();
-    avisa(`${L.intensitat} · ${Math.round(intensitat * 100)} %`, 1200);
+    if (llisca.actiu === 'intensitat'){
+      intensitat = Math.round(Math.max(.15, Math.min(1, llisca.v0 - dy / 260)) * 100) / 100;
+      aplicaTemaNit();
+      avisa(`${L.intensitat} · ${Math.round(intensitat * 100)} %`, 1200);
+    } else {
+      const k = Math.max(0, Math.floor((Math.abs(dx) - 24) / 55) + 1), n = TEMES_NIT.length;
+      const nou = (((llisca.t0 + (dx < 0 ? k : -k)) % n) + n) % n;
+      if (nou !== temaNit){ temaNit = nou; aplicaTemaNit(); avisa(nomTema(temaNit), 1200); }
+    }
     gestLupa = performance.now();   // que en aixecar el dit l'esfera no giri
     return true;
   };
   const fiLlisca = () => {
-    if (llisca && llisca.actiu){ gestLupa = performance.now(); try { localStorage.setItem('republica-intensitat', String(intensitat)); } catch(e){} }
+    if (llisca && llisca.actiu){
+      gestLupa = performance.now();
+      try { localStorage.setItem('republica-intensitat', String(intensitat)); localStorage.setItem('republica-tema-nit', String(temaNit)); } catch(e){}
+    }
     llisca = null;
   };
   rellotge.addEventListener('touchstart', e => { if (e.touches.length === 1) iniciLlisca(e.touches[0].clientX, e.touches[0].clientY); else llisca = null; }, {passive:true});
@@ -5371,7 +5395,7 @@ window.__aniv = (function(){
     ca: { titol:'Com funciona', boto:'Instruccions', s:[
       ['Rellotge', ['Toca l’esfera: el cilindre gira i en mostra una altra (n’hi ha quatre).', 'Dos dits: amplia l’esfera; la lupa la torna a la mida normal.']],
       ['Botons de dalt', ['CA: tria la llengua (nou llengües).', 'Altaveu: diu l’hora en veu alta.', 'Sol i lluna: mode de dia, dia amb pantalla encesa, Zz i Zz amb pantalla encesa.', 'Campana: campanades activades o silenciades.']],
-      ['Mode Zz (nit)', ['Doble toc a la pantalla: canvia els colors (sis jocs).', 'Llisca amunt o avall sobre el rellotge: més o menys intensitat.']],
+      ['Mode Zz (nit)', ['Llisca a l’esquerra o a la dreta sobre el rellotge, o fes doble toc a la pantalla: canvia els colors (més de quaranta combinacions).', 'Llisca amunt o avall sobre el rellotge: més o menys intensitat.']],
       ['Cinta de dades', ['Població, temperatura, humitat, sensació, pluja i altitud. Llisca-la de costat.', 'Si s’acosta temps extrem, hi surt un avís.']],
       ['Finestres de sota', ['Llisca amunt i avall per canviar de finestra; algunes també es llisquen de costat.', 'Calendari · El temps (ara, 12 hores, 5 dies) · Avui (sant, efemèride, sol i lluna) · Properament · On som · Avisos · Ràdio · Podcasts · Notícies · Alarmes.']],
       ['Calendari', ['Festius amb segell de lacre: toca’ls per veure’n el nom.', 'Fletxes per canviar de mes; doble toc al títol per tornar al mes actual.']],
@@ -5382,7 +5406,7 @@ window.__aniv = (function(){
     oc: { titol:'Coma fonciona', boto:'Instruccions', s:[
       ['Relòtge', ['Tòca era esfèra: eth cilindre vire e ne mòstre ua auta (n’i a quate).', 'Dus dits: agrandís era esfèra; era lópia la torne ara mida normau.']],
       ['Botons de dauta', ['OC: tria era lengua (nau lengües).', 'Parlador: ditz era ora en votz nauta.', 'Solei e lua: mòde de dia, dia damb pantalha alugada, Zz e Zz damb pantalha alugada.', 'Campana: campanades actives o en silenci.']],
-      ['Mòde Zz (nuet)', ['Dobla tòca ena pantalha: cambie es colors (sies jòcs).', 'Lisa entà naut o entà baish sus eth relòtge: mès o mens intensitat.']],
+      ['Mòde Zz (nuet)', ['Lisa entà esquèrra o entà dreta sus eth relòtge, o hè dobla tòca ena pantalha: cambie es colors (mès de quaranta combinacions).', 'Lisa entà naut o entà baish sus eth relòtge: mès o mens intensitat.']],
       ['Cinta de donades', ['Poblacion, temperatura, umiditat, sensacion, ploja e altitud. Lisa-la de costat.', 'Se s’apròche temps extrèm, i ges un avís.']],
       ['Finèstres de baish', ['Lisa entà naut e entà baish entà cambiar de finèstra; quauqu’ues tanben se lisen de costat.', 'Calendari · Eth temps (ara, 12 ores, 5 dies) · Uei (sant, efemèride, solei e lua) · Lèu · A on èm · Avisi · Ràdio · Podcasts · Actualitat · Alarmes.']],
       ['Calendari', ['Hèstes damb sagèth de cera: tòca-les entà veir-ne eth nòm.', 'Sagetes entà cambiar de mes; dobla tòca en títol entà tornar ath mes actuau.']],
@@ -5393,7 +5417,7 @@ window.__aniv = (function(){
     gl: { titol:'Como funciona', boto:'Instrucións', s:[
       ['Reloxo', ['Toca a esfera: o cilindro xira e amosa outra (hai catro).', 'Dous dedos: amplía a esfera; a lupa devólvea ao tamaño normal.']],
       ['Botóns de arriba', ['GL: escolle a lingua (nove linguas).', 'Altofalante: di a hora en voz alta.', 'Sol e lúa: modo de día, día con pantalla acesa, Zz e Zz con pantalla acesa.', 'Campá: badaladas activadas ou silenciadas.']],
-      ['Modo Zz (noite)', ['Dobre toque na pantalla: cambia as cores (seis xogos).', 'Esvara cara arriba ou abaixo sobre o reloxo: máis ou menos intensidade.']],
+      ['Modo Zz (noite)', ['Esvara á esquerda ou á dereita sobre o reloxo, ou dobre toque na pantalla: cambia as cores (máis de corenta combinacións).', 'Esvara cara arriba ou abaixo sobre o reloxo: máis ou menos intensidade.']],
       ['Cinta de datos', ['Poboación, temperatura, humidade, sensación, choiva e altitude. Esvaraa de lado.', 'Se se achega tempo extremo, aparece un aviso.']],
       ['Xanelas de abaixo', ['Esvara arriba e abaixo para cambiar de xanela; algunhas tamén esvaran de lado.', 'Calendario · O tempo (agora, 12 horas, 5 días) · Hoxe (santo, efeméride, sol e lúa) · Proximamente · Onde estamos · Avisos · Radio · Podcasts · Novas · Alarmas.']],
       ['Calendario', ['Festivos con selo de lacre: tócaos para ver o nome.', 'Frechas para cambiar de mes; dobre toque no título para volver ao mes actual.']],
@@ -5404,7 +5428,7 @@ window.__aniv = (function(){
     eu: { titol:'Nola dabilen', boto:'Argibideak', s:[
       ['Erlojua', ['Ukitu esfera: zilindroak bira egiten du eta beste bat erakusten du (lau daude).', 'Bi hatz: esfera handitzen du; lupak tamaina normalera itzultzen du.']],
       ['Goiko botoiak', ['EU: aukeratu hizkuntza (bederatzi hizkuntza).', 'Bozgorailua: ordua ozen esaten du.', 'Eguzkia eta ilargia: egun modua, egun modua pantaila piztuta, Zz eta Zz pantaila piztuta.', 'Kanpaia: kanpai-hotsak aktibatuta edo isilduta.']],
-      ['Zz modua (gaua)', ['Ukitu bikoitza pantailan: koloreak aldatzen ditu (sei joko).', 'Irristatu gora edo behera erlojuaren gainean: intentsitate gehiago edo gutxiago.']],
+      ['Zz modua (gaua)', ['Irristatu ezkerrera edo eskuinera erlojuaren gainean, edo ukitu bikoitza pantailan: koloreak aldatzen ditu (berrogei konbinazio baino gehiago).', 'Irristatu gora edo behera erlojuaren gainean: intentsitate gehiago edo gutxiago.']],
       ['Datu-zinta', ['Herria, tenperatura, hezetasuna, sentsazioa, euria eta altitudea. Irristatu alboetara.', 'Muturreko eguraldia hurbiltzen bada, abisu bat agertzen da.']],
       ['Beheko leihoak', ['Irristatu gora eta behera leihoz aldatzeko; batzuk alboetara ere irristatzen dira.', 'Egutegia · Eguraldia (orain, 12 ordu, 5 egun) · Gaur (santua, efemeridea, eguzkia eta ilargia) · Laster · Non gaude · Abisuak · Irratia · Podcastak · Albisteak · Alarmak.']],
       ['Egutegia', ['Jaiegunak lakre-zigiluarekin: ukitu izena ikusteko.', 'Geziak hilabetez aldatzeko; ukitu bikoitza izenburuan uneko hilabetera itzultzeko.']],
@@ -5415,7 +5439,7 @@ window.__aniv = (function(){
     fr: { titol:'Mode d’emploi', boto:'Mode d’emploi', s:[
       ['Horloge', ['Touchez le cadran : le cylindre tourne et en montre un autre (il y en a quatre).', 'Deux doigts : agrandit le cadran ; la loupe le remet à la taille normale.']],
       ['Boutons du haut', ['FR : choisit la langue (neuf langues).', 'Haut-parleur : dit l’heure à voix haute.', 'Soleil et lune : mode jour, jour écran allumé, Zz et Zz écran allumé.', 'Cloche : carillon activé ou silencieux.']],
-      ['Mode Zz (nuit)', ['Double toucher sur l’écran : change les couleurs (six jeux).', 'Glissez vers le haut ou le bas sur l’horloge : plus ou moins d’intensité.']],
+      ['Mode Zz (nuit)', ['Glissez vers la gauche ou la droite sur l’horloge, ou double toucher sur l’écran : change les couleurs (plus de quarante combinaisons).', 'Glissez vers le haut ou le bas sur l’horloge : plus ou moins d’intensité.']],
       ['Bandeau de données', ['Ville, température, humidité, ressenti, pluie et altitude. Faites-le glisser sur le côté.', 'Si un temps extrême approche, un avis apparaît.']],
       ['Fenêtres du bas', ['Glissez vers le haut et le bas pour changer de fenêtre ; certaines glissent aussi sur le côté.', 'Calendrier · Météo (maintenant, 12 heures, 5 jours) · Aujourd’hui (saint, éphéméride, soleil et lune) · Prochainement · Où sommes-nous · Alertes · Radio · Podcasts · Actualités · Alarmes.']],
       ['Calendrier', ['Jours fériés au sceau de cire : touchez-les pour voir leur nom.', 'Flèches pour changer de mois ; double toucher sur le titre pour revenir au mois actuel.']],
@@ -5426,7 +5450,7 @@ window.__aniv = (function(){
     en: { titol:'How it works', boto:'Instructions', s:[
       ['Clock', ['Tap the dial: the cylinder spins and shows another one (there are four).', 'Two fingers: zoom into the dial; the magnifier returns it to normal size.']],
       ['Top buttons', ['EN: choose the language (nine languages).', 'Speaker: says the time out loud.', 'Sun and moon: day mode, day with screen on, Zz and Zz with screen on.', 'Bell: chimes on or muted.']],
-      ['Zz mode (night)', ['Double-tap the screen: change the colours (six sets).', 'Swipe up or down over the clock: more or less brightness.']],
+      ['Zz mode (night)', ['Swipe left or right over the clock, or double-tap the screen: change the colours (over forty combinations).', 'Swipe up or down over the clock: more or less brightness.']],
       ['Data strip', ['Town, temperature, humidity, feels-like, rain and altitude. Swipe it sideways.', 'If extreme weather is coming, an alert appears.']],
       ['Lower windows', ['Swipe up and down to change window; some also swipe sideways.', 'Calendar · Weather (now, 12 hours, 5 days) · Today (saint, on this day, sun and moon) · Coming up · Where we are · Warnings · Radio · Podcasts · News · Alarms.']],
       ['Calendar', ['Holidays with a wax seal: tap them to see the name.', 'Arrows change the month; double-tap the title to go back to this month.']],
@@ -5437,7 +5461,7 @@ window.__aniv = (function(){
     de: { titol:'So funktioniert es', boto:'Anleitung', s:[
       ['Uhr', ['Zifferblatt antippen: der Zylinder dreht sich und zeigt ein anderes (es gibt vier).', 'Zwei Finger: Zifferblatt vergrößern; die Lupe stellt die normale Größe wieder her.']],
       ['Tasten oben', ['DE: Sprache wählen (neun Sprachen).', 'Lautsprecher: sagt die Uhrzeit laut an.', 'Sonne und Mond: Tagmodus, Tag mit Bildschirm an, Zz und Zz mit Bildschirm an.', 'Glocke: Glockenschlag an oder stumm.']],
-      ['Zz-Modus (Nacht)', ['Doppeltippen auf den Bildschirm: Farben wechseln (sechs Sätze).', 'Über der Uhr nach oben oder unten wischen: mehr oder weniger Helligkeit.']],
+      ['Zz-Modus (Nacht)', ['Über der Uhr nach links oder rechts wischen oder doppelt auf den Bildschirm tippen: Farben wechseln (über vierzig Kombinationen).', 'Über der Uhr nach oben oder unten wischen: mehr oder weniger Helligkeit.']],
       ['Datenleiste', ['Ort, Temperatur, Feuchte, gefühlte Temperatur, Regen und Höhe. Seitlich wischen.', 'Bei drohendem Unwetter erscheint ein Hinweis.']],
       ['Fenster unten', ['Nach oben und unten wischen, um das Fenster zu wechseln; manche lassen sich auch seitlich wischen.', 'Kalender · Wetter (jetzt, 12 Stunden, 5 Tage) · Heute (Heilige, Ereignis, Sonne und Mond) · Demnächst · Wo wir sind · Warnungen · Radio · Podcasts · Nachrichten · Wecker.']],
       ['Kalender', ['Feiertage mit Wachssiegel: antippen, um den Namen zu sehen.', 'Pfeile wechseln den Monat; Doppeltippen auf den Titel führt zum aktuellen Monat.']],
@@ -5448,7 +5472,7 @@ window.__aniv = (function(){
     it: { titol:'Come funziona', boto:'Istruzioni', s:[
       ['Orologio', ['Tocca il quadrante: il cilindro gira e ne mostra un altro (sono quattro).', 'Due dita: ingrandisce il quadrante; la lente lo riporta alla misura normale.']],
       ['Pulsanti in alto', ['IT: sceglie la lingua (nove lingue).', 'Altoparlante: dice l’ora ad alta voce.', 'Sole e luna: modalità giorno, giorno con schermo acceso, Zz e Zz con schermo acceso.', 'Campana: rintocchi attivi o silenziati.']],
-      ['Modalità Zz (notte)', ['Doppio tocco sullo schermo: cambia i colori (sei combinazioni).', 'Scorri su o giù sopra l’orologio: più o meno intensità.']],
+      ['Modalità Zz (notte)', ['Scorri a sinistra o a destra sopra l’orologio, o doppio tocco sullo schermo: cambia i colori (oltre quaranta combinazioni).', 'Scorri su o giù sopra l’orologio: più o meno intensità.']],
       ['Nastro dei dati', ['Località, temperatura, umidità, percepita, pioggia e altitudine. Scorrilo di lato.', 'Se arriva maltempo estremo, compare un avviso.']],
       ['Finestre in basso', ['Scorri su e giù per cambiare finestra; alcune scorrono anche di lato.', 'Calendario · Meteo (ora, 12 ore, 5 giorni) · Oggi (santo, ricorrenza, sole e luna) · Prossimamente · Dove siamo · Allerte · Radio · Podcast · Notizie · Sveglie.']],
       ['Calendario', ['Festivi con sigillo di ceralacca: toccali per vederne il nome.', 'Frecce per cambiare mese; doppio tocco sul titolo per tornare al mese corrente.']],
@@ -5459,7 +5483,7 @@ window.__aniv = (function(){
     pt: { titol:'Como funciona', boto:'Instruções', s:[
       ['Relógio', ['Toca no mostrador: o cilindro gira e mostra outro (há quatro).', 'Dois dedos: amplia o mostrador; a lupa devolve-o ao tamanho normal.']],
       ['Botões de cima', ['PT: escolhe a língua (nove línguas).', 'Altifalante: diz as horas em voz alta.', 'Sol e lua: modo de dia, dia com ecrã ligado, Zz e Zz com ecrã ligado.', 'Sino: badaladas ativas ou silenciadas.']],
-      ['Modo Zz (noite)', ['Toque duplo no ecrã: muda as cores (seis conjuntos).', 'Desliza para cima ou para baixo sobre o relógio: mais ou menos intensidade.']],
+      ['Modo Zz (noite)', ['Desliza para a esquerda ou para a direita sobre o relógio, ou toque duplo no ecrã: muda as cores (mais de quarenta combinações).', 'Desliza para cima ou para baixo sobre o relógio: mais ou menos intensidade.']],
       ['Faixa de dados', ['Localidade, temperatura, humidade, sensação, chuva e altitude. Desliza-a para o lado.', 'Se se aproxima tempo extremo, aparece um aviso.']],
       ['Janelas de baixo', ['Desliza para cima e para baixo para mudar de janela; algumas também deslizam para o lado.', 'Calendário · O tempo (agora, 12 horas, 5 dias) · Hoje (santo, efeméride, sol e lua) · Brevemente · Onde estamos · Avisos · Rádio · Podcasts · Notícias · Alarmes.']],
       ['Calendário', ['Feriados com selo de lacre: toca-lhes para ver o nome.', 'Setas para mudar de mês; toque duplo no título para voltar ao mês atual.']],

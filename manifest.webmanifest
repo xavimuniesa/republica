@@ -1,7 +1,7 @@
 {
   "name": "República",
   "short_name": "República",
-  "description": "República: rellotge d'època amb tres esferes, campanades, temps, calendari de festius, ràdio, podcasts i notícies",
+  "description": "República: rellotge d'època amb quatre esferes, campanades, temps, calendari de festius, ràdio, podcasts i notícies",
   "lang": "ca",
   "start_url": "./",
   "scope": "./",

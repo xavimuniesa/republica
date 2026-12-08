@@ -13,7 +13,7 @@
    (Cache Storage) és compartida per totes les apps del mateix domini: cada app
    només ha d'esborrar les seves pròpies versions velles, mai les de les altres
    (abans, en activar-se, esborrava també les de Kasio, Antaviana, etc.). */
-const VERSIO = 'republica-v65';
+const VERSIO = 'republica-v66';
 const BASE = ['./', './index.html', './manifest.webmanifest',
   './icones/apple-touch-icon.png', './icones/icona-192.png', './icones/icona-512.png',
   './icones/icona-maskable-512.png', './icones/favicon-32.png'];

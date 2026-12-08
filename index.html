@@ -656,20 +656,17 @@
   }
   @keyframes camp{ 0%{ transform:scale(1); opacity:.8; } 100%{ transform:scale(1.75); opacity:0; } }
 
-  .cal-peu{
-    position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px;
-    padding: 3px 10px clamp(4px,1svh,10px); flex:0 0 auto;
-  }
-  .llegenda{ display:flex; gap:10px; font-family:'Cinzel', serif; font-size:9px; letter-spacing:1px; text-transform:uppercase; color:#4a3010; }
-  .llegenda span{ display:flex; align-items:center; gap:4px; white-space:nowrap; }
-  .llegenda i{ display:inline-block; width:10px; height:10px; border-radius:3px; }
-  .ll-cs{ background: rgba(122,26,22,.22); }
-  .ll-fe{ border-radius:50% !important; background: radial-gradient(circle at 38% 32%, #b0413a, #480c0a); }
+  /* "Avui": a la sisena fila del calendari, columnes 3-7, que en qualsevol mes sempre són buides
+     (com a molt hi ha 6 buits + 31 dies = 37 caselles; de la 38 a la 42 mai no hi ha cap dia) */
+  .avui-lloc{ position:absolute; inset:0; z-index:2; padding: 2px 8px 2px; pointer-events:none; }
+  .avui-lloc .cal-graella{ height:100%; }
+  .avui-lloc .cap-dia{ grid-column: 1 / -1; visibility:hidden; }
+  .avui-lloc .boto-avui{ grid-row:7; grid-column: 3 / 8; justify-self:end; align-self:center; }
   .boto-avui{
     border:none; cursor:pointer; border-radius: 12px; padding: 4px 10px;
     font-family:'Cinzel', serif; font-size:10px; font-weight:700; letter-spacing:2px; color:#3a2208;
     background: linear-gradient(180deg, #f4dd99, #b8873a); box-shadow: 0 2px 3px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.6);
-    opacity:0; pointer-events:none; transition: opacity .3s;
+    opacity:0; pointer-events:none; transition: opacity .3s; white-space:nowrap; max-width:100%;
   }
   .boto-avui.visible{ opacity:1; pointer-events:auto; }
 
@@ -734,7 +731,7 @@
     .rellotge{ width: min(calc(100vw - 10px), calc(100cqh - 58px)); margin-bottom: 8px; }
     .columna.dre{ flex:0 0 auto; }
     .calendari{ flex:0 0 auto; }
-    .cal-finestra{ flex:0 0 auto; height: calc(var(--fila) * 6 + 24px); }
+    .cal-finestra{ flex:0 0 auto; height: calc(var(--fila) * 6 + 30px); } /* capçalera (20) + 6 separacions + marge: la sisena fila sencera */
     .cal-graella{ grid-template-rows: auto repeat(6, var(--fila)); gap: 1px 3px; }
     .cap-dia{ padding: 2px 0; font-size:12.5px; }
     .dia{ font-size: clamp(15px, calc(var(--fila) * .76), 25px); }
@@ -742,13 +739,11 @@
     .cal-titol{ font-size: clamp(17px, 2.5svh, 22px); }
     .cal-titol small{ display:inline; margin-left:8px; font-size:clamp(14px, 2.2svh, 18px); vertical-align: 1px; }
     .boto-llauto{ width:26px; height:26px; line-height:26px; font-size:14px; }
-    .cal-peu{ padding: 1px 10px 5px; }
     .cal-marc{ padding:6px; }
     .pista-toc{ bottom:-1.3em; }
   }
   @media (orientation: portrait) and (max-height: 600px){
     :root{ --fila: 21px; }
-    .llegenda{ display:none; }
   }
   .estel{ animation: centelleig 2.6s steps(18) infinite; transform-box: fill-box; transform-origin: center; }
   @keyframes centelleig{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
@@ -852,12 +847,10 @@
   html.nit .cal-marc, html.nit .full-marc{ background:transparent !important; box-shadow: inset 0 0 0 1.5px var(--nit) !important; }
   html.nit .cal-paper, html.nit .full-cara{ background:#000 !important; box-shadow:none !important; color:var(--nit) !important; }
   html.nit .cal-paper::before, html.nit .full-cara::before{ display:none !important; }
-  html.nit .cal-titol, html.nit .cal-titol small, html.nit .cap-dia, html.nit .dia, html.nit .dia .num, html.nit .llegenda{ color:var(--nit) !important; text-shadow:none !important; }
+  html.nit .cal-titol, html.nit .cal-titol small, html.nit .cap-dia, html.nit .dia, html.nit .dia .num{ color:var(--nit) !important; text-shadow:none !important; }
   html.nit .cap-dia{ border-bottom-color: rgba(255,90,31,.4) !important; }
   html.nit .cap-dia.cs, html.nit .dia.cs{ background: rgba(255,90,31,.13) !important; }
   html.nit .dia.festiu::before{ background:transparent !important; box-shadow:none !important; border:1.5px solid var(--nit); }
-  html.nit .ll-cs{ background: rgba(255,90,31,.3) !important; }
-  html.nit .ll-fe{ background:transparent !important; border:1.5px solid var(--nit); }
   html.nit .iman{ filter:none !important; }
   html.nit .iman .anella{ background: var(--nit) !important; }
   html.nit .iman .anella::before, html.nit .iman .anella::after{ display:none; }
@@ -1071,13 +1064,7 @@
           </div>
           <div class="cal-finestra" id="calFinestra">
             <div class="cal-pista" id="calPista"></div>
-          </div>
-          <div class="cal-peu">
-            <div class="llegenda">
-              <span><i class="ll-cs"></i><span data-i18n="capSetmana">Cap de setmana</span></span>
-              <span><i class="ll-fe"></i><span data-i18n="festiu">Festiu</span></span>
-            </div>
-            <button class="boto-avui" id="botoAvui" data-i18n="avui">Avui</button>
+            <div class="avui-lloc"><div class="cal-graella"><div class="cap-dia" aria-hidden="true">&nbsp;</div><button class="boto-avui" id="botoAvui" data-i18n="avui">Avui</button></div></div>
           </div>
           <div class="etiqueta" id="etiqueta" role="status"></div>
         </div>

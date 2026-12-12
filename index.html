@@ -3297,11 +3297,40 @@ window.__aniv = (function(){
   // ========================= METEO I LLOC =========================
   const fmt = v => v.toLocaleString(L.nums || L.veu, {minimumFractionDigits:1, maximumFractionDigits:1});
   let darrerActual = null;
+  /* Sensació tèrmica com la calculen AEMET, Meteocat i la majoria de canals (no l'"apparent temperature"
+     australiana d'Open-Meteo, que amb fred i humitat dona 2-3 °C menys que els serveis oficials):
+     - Fred (T ≤ 10 °C i vent > 4,8 km/h): índice de enfriamiento por viento (wind chill JAG/TI 2001, taula d'AEMET),
+       amb el vent mitjà a 10 m en km/h. La humitat no hi intervé.
+     - Calor (T ≥ 26,7 °C i humitat ≥ 40 %): índex de calor (heat index de la NOAA, regressió de Rothfusz, taula d'AEMET).
+     - Entremig, o sense vent: la temperatura de l'aire. */
+  function sensacioTermica(c){
+    const T = c && c.temperature_2m, H = c && c.relative_humidity_2m, V = c && c.wind_speed_10m;
+    if (T == null) return c ? c.apparent_temperature : null;
+    if (T <= 10){
+      if (V == null) return c.apparent_temperature ?? T;
+      if (V <= 4.8) return T;
+      const v = Math.pow(V, 0.16);
+      return Math.min(T, 13.12 + 0.6215*T - 11.37*v + 0.3965*T*v);
+    }
+    if (T >= 26.7 && H != null && H >= 40){
+      const F = T*9/5 + 32, R = H;
+      let hi = 0.5*(F + 61 + (F-68)*1.2 + R*0.094);
+      if ((hi + F)/2 >= 80){
+        hi = -42.379 + 2.04901523*F + 10.14333127*R - 0.22475541*F*R - 0.00683783*F*F - 0.05481717*R*R
+             + 0.00122874*F*F*R + 0.00085282*F*R*R - 0.00000199*F*F*R*R;
+        if (R < 13 && F >= 80 && F <= 112) hi -= ((13-R)/4)*Math.sqrt((17-Math.abs(F-95))/17);
+        else if (R > 85 && F >= 80 && F <= 87) hi += ((R-85)/10)*((87-F)/5);
+      }
+      return Math.max(T, (hi-32)*5/9);
+    }
+    return T;
+  }
+  window.__sensacio = sensacioTermica;
   function pintaCinta(){
     const c = darrerActual; if (!c) return;
     if (c.temperature_2m != null) document.getElementById('vTemp').textContent = fmt(c.temperature_2m)+'°C';
     if (c.relative_humidity_2m != null) document.getElementById('vHum').textContent = Math.round(c.relative_humidity_2m)+'%';
-    if (c.apparent_temperature != null) document.getElementById('vSens').textContent = fmt(c.apparent_temperature)+'°C';
+    const st = sensacioTermica(c); if (st != null) document.getElementById('vSens').textContent = fmt(st)+'°C';
   }
   // Població: en la llengua triada. A Catalunya, al País Valencià i a les Illes Balears només es diu el país (sense l'estat).
   // Territoris de parla catalana: s'hi diu el nom del país, mai el de l'estat que avui l'administra
@@ -3349,7 +3378,7 @@ window.__aniv = (function(){
     if (window.__fulls) window.__fulls.coords(lat, lon);
     geocodifica(lat, lon);
     Promise.allSettled([
-      demanaJSON(`https://api.open-meteo.com/v1/forecast?${qs}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day,wind_gusts_10m&hourly=precipitation_probability,precipitation,wind_gusts_10m,uv_index,weather_code,temperature_2m,is_day&forecast_hours=12&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,weather_code,precipitation_probability_max&forecast_days=6&timezone=auto`, 15000),
+      demanaJSON(`https://api.open-meteo.com/v1/forecast?${qs}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_gusts_10m&hourly=precipitation_probability,precipitation,wind_gusts_10m,uv_index,weather_code,temperature_2m,is_day&forecast_hours=12&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,weather_code,precipitation_probability_max&forecast_days=6&timezone=auto`, 15000),
     ]).then(([rM])=>{
       if (rM.status==='fulfilled' && rM.value && rM.value.current){
         darrerActual = rM.value.current; pintaCinta();
@@ -4066,7 +4095,7 @@ window.__aniv = (function(){
         $('fTemp').textContent = graus(c.temperature_2m);
         $('fDesc').textContent = descCel(c.weather_code);
         $('fIcona').innerHTML = icona(c.weather_code ?? 0, c.is_day !== 0);
-        $('fSens').textContent = graus(c.apparent_temperature);
+        $('fSens').textContent = graus(window.__sensacio ? window.__sensacio(c) : c.apparent_temperature);
         $('fHum').textContent = c.relative_humidity_2m != null ? Math.round(c.relative_humidity_2m)+'%' : '--%';
         $('fMax').textContent = graus(d.temperature_2m_max && d.temperature_2m_max[0]);
         $('fMin').textContent = graus(d.temperature_2m_min && d.temperature_2m_min[0]);
